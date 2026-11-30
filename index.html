@@ -92,13 +92,13 @@ svg.thinking .ghost{display:none}
     <button class="rules-link" id="rulesBtn">How to play</button>
   </header>
 
-  <div class="bar setup two" id="setup">
+  <div class="bar setup" id="setup">
     <label>Mode
-      <select id="mode"><option value="2p">2 players</option><option value="ai">vs Computer</option></select></label>
+      <select id="mode" autocomplete="off"><option value="2p">2 players</option><option value="ai" selected>vs Computer</option></select></label>
     <label class="ai-only">Level
-      <select id="level"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
+      <select id="level" autocomplete="off"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
     <label class="ai-only">You play
-      <select id="side"><option value="1">White (first)</option><option value="2">Black (second)</option></select></label>
+      <select id="side" autocomplete="off"><option value="1">White (first)</option><option value="2">Black (second)</option></select></label>
   </div>
 
   <div class="bar">
@@ -375,7 +375,7 @@ svg.thinking .ghost{display:none}
   });
 
   // settings
-  const cfg = { mode: '2p', level: 'medium', human: WHITE };
+  const cfg = { mode: 'ai', level: 'medium', human: WHITE };
   let S, history, gameId = 0, thinking = false;
   const vsAI = () => cfg.mode === 'ai';
   const isAITurn = () => vsAI() && !S.winner && S.turn !== cfg.human;
