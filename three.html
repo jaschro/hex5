@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hex5 Points · 3 players</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday game, a scoring race you can play and test
+   IDEA the printed Hex5 board with a cribbage-style score track beside it
+   PICTURE the live 217-cell board; scoring runs light up and +points float off the stone
+   COLOUR warm paper ground, walnut frame, sand cells; stones white, red, black; blue for scoring
+   TYPE Space Grotesk + Inter
+   LAYOUT laptop: board left, score track/rules/simulator right; phone: title, board, scores, rest */
+:root{color-scheme:light dark;--bg:light-dark(#f3ece0,#17130f);--ink:light-dark(#241c14,#efe6d8);--muted:light-dark(#5e5040,#b3a690);--panel:light-dark(#fffaf1,#221c16);--line:light-dark(#e0d3bd,#3a3128);--frame:#6b4a2f;--cell:#e3c78f;--cellhi:#eed8a8;--edge:#9c7a45;--w:#fbfaf6;--wE:#7f786c;--r:#c8372d;--rE:#7d1d16;--k:#1d1c1b;--kE:#000;--hit:#1f7ae0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font:700 clamp(32px,4vw,44px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+h2{font:700 20px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
+.sub{color:var(--muted);margin:6px 0 0;max-width:72ch}
+.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:18px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.boardwrap{background:var(--frame);border-radius:18px;padding:12px}
+#board{width:100%;height:auto;display:block;touch-action:manipulation;user-select:none}
+.cell polygon{fill:var(--cell);stroke:var(--edge);stroke-width:1}
+.cell{cursor:pointer}
+.cell:hover polygon{fill:var(--cellhi)}
+.s1{fill:var(--w);stroke:var(--wE)}.s2{fill:var(--r);stroke:var(--rE)}.s3{fill:var(--k);stroke:var(--kE)}
+.stone{stroke-width:1}
+.last{fill:none;stroke:var(--hit);stroke-width:2.2}
+.run{stroke:var(--hit);stroke-width:5;stroke-linecap:round;opacity:.6}
+.plus{font:700 15px "Space Grotesk",Inter,sans-serif;fill:var(--hit);paint-order:stroke;stroke:#fff;stroke-width:3px;animation:rise 1.4s ease-out forwards}
+@keyframes rise{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-22px)}}
+.poof{animation:poof .5s ease-out forwards;transform-box:fill-box;transform-origin:center}
+@keyframes poof{to{opacity:0;transform:scale(1.6)}}
+@media(prefers-reduced-motion:reduce){.poof,.plus{animation:none}.poof{opacity:0}}
+#stones,#fx{pointer-events:none}
+.status{margin-top:12px;font-weight:600;min-height:1.5em}
+.log{margin:6px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.stack{display:flex;flex-direction:column;gap:18px}
+.seat{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:2px solid transparent}
+.seat.on{border-color:var(--ink)}
+.dot{width:20px;height:20px;border-radius:50%;border:1px solid}
+.d1{background:var(--w);border-color:var(--wE)}.d2{background:var(--r);border-color:var(--rE)}.d3{background:var(--k);border-color:var(--kE)}
+.track{display:grid;gap:2px;margin-top:4px}
+.peg{height:10px;border-radius:2px;background:var(--line)}
+.score{font:700 22px "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-height:44px}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--muted)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--frame);color:#fff;border-color:var(--frame)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.note{color:var(--muted);font-size:13px;margin:0}
+table{border-collapse:collapse;font-size:15px;width:100%}
+td{padding:4px 0;border-bottom:1px solid var(--line)}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.6em;gap:8px;align-items:center;font-size:14px}
+.btrack{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.fill{display:block;height:100%;border-radius:7px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.top a{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="top"><h1>Hex5 Points</h1><a href="index.html">Classic 2-player Hex5</a></div>
+  <p class="sub">Three players race to 15 points. Making a four scores 1, making a five scores 6, and every capture scores 3, so hunting your opponents&#39; pairs matters as much as building lines.</p>
+
+  <div class="main">
+    <div>
+      <div class="boardwrap"><svg id="board" aria-label="Hex5 board"><g id="cells"></g><g id="stones"></g><g id="fx"></g></svg></div>
+      <div class="status" id="status" aria-live="polite"></div>
+      <ul class="log" id="log"></ul>
+    </div>
+
+    <div class="stack">
+      <section class="panel" aria-label="Players and scores">
+        <h2>Scores</h2>
+        <div id="seats"></div>
+        <div class="row"><button id="undo">Undo</button><button id="new" class="primary">New game</button></div>
+      </section>
+
+      <section class="panel" aria-label="Scoring">
+        <h2>Scoring</h2>
+        <table>
+          <tr><td>Make 3 in a row</td><td class="num" id="v3">nothing</td></tr>
+          <tr><td>Make 4 in a row</td><td class="num" id="v4">1 point</td></tr>
+          <tr><td>Make 5 in a row</td><td class="num" id="v5">6 points</td></tr>
+          <tr><td>Longer than 5</td><td class="num">nothing</td></tr>
+          <tr><td>Capture a pair</td><td class="num" id="capRow">3 points</td></tr>
+        </table>
+        <p class="note">One stone can score along all three directions. Captures take exactly two flanked stones of one opponent. Points, once scored, are kept.</p>
+        <p class="note">Each player starts with two stones around the centre. Black starts with 1 point to make up for moving last. First to 15 points wins; if the board fills first, the top score wins.</p>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const N=8,R=20,SQ3=Math.sqrt(3);
+const DIRS=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+const NAMES=['','White','Red','Black'];
+const key=(q,r)=>q+','+r;
+const CELLS=[],INDEX=new Map();
+for(let q=-N;q<=N;q++)for(let r=Math.max(-N,-q-N);r<=Math.min(N,-q+N);r++){INDEX.set(key(q,r),CELLS.length);CELLS.push([q,r]);}
+const NC=CELLS.length,CENTER=INDEX.get('0,0');
+const idx=(q,r)=>INDEX.has(key(q,r))?INDEX.get(key(q,r)):-1;
+const NB=CELLS.map(([q,r])=>DIRS.map(([a,b])=>idx(q+a,r+b)));
+const NEAR=CELLS.map(([q,r])=>{const o=[];for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){if((!a&&!b)||Math.max(Math.abs(a),Math.abs(b),Math.abs(a+b))>2)continue;const j=idx(q+a,r+b);if(j>=0)o.push(j);}return o;});
+const RING=DIRS.map(([q,r],d)=>[idx(q,r),d%3+1]);
+const nextP=p=>p%3+1;
+
+// ---------- engine ----------
+const SCORING={B:{val:[0,0,0,0,1,6],cap:3,head:'0,0,1'},A:{val:[0,0,0,1,2,6],cap:2,head:'0,1,1'},O:{val:[0,0,0,1,2,4],cap:3,head:'0,1,1'}};
+let opts={target:15,start:'ring',head:[0,0,1],capPts:3};
+let VAL=SCORING.B.val;   // points for making a run of this length
+const E={b:new Int8Array(NC),score:[0,0,0,0]};
+function runCells(i,p,d){const o=[];let c=NB[i][d];while(c>=0&&E.b[c]===p){o.push(c);c=NB[c][d];}return o;}
+function capturesAt(i,p){const b=E.b,o=[];for(let d=0;d<6;d++){const a=NB[i][d];if(a<0)continue;const va=b[a];if(!va||va===p)continue;const c=NB[a][d];if(c<0||b[c]!==va)continue;const e=NB[c][d];if(e<0||b[e]!==p)continue;o.push(a,c);}return o;}
+function lines(i,p){const out=[];for(let ax=0;ax<3;ax++){const a=runCells(i,p,ax),b=runCells(i,p,ax+3),L=a.length+b.length+1;if(L>=3&&L<=5)out.push({len:L,pts:VAL[L],cells:[...b.reverse(),i,...a]});}return out;}
+function gain(i,p){let g=0;for(let ax=0;ax<3;ax++){const L=runCells(i,p,ax).length+runCells(i,p,ax+3).length+1;if(L>=3&&L<=5)g+=VAL[L];}return g+opts.capPts*capturesAt(i,p).length/2;}
+function place(i,p){const cap=capturesAt(i,p),rec=[];E.b[i]=p;for(const c of cap){rec.push(c,E.b[c]);E.b[c]=0;}return rec;}
+function unplace(i,rec){E.b[i]=0;for(let k=0;k<rec.length;k+=2)E.b[rec[k]]=rec[k+1];}
+function setup(){E.b.fill(0);E.score=[0,...opts.head];if(opts.start==='ring')for(const[c,p]of RING)E.b[c]=p;}
+
+// ---------- computer player ----------
+function empties(){let any=false;const s=new Set();for(let i=0;i<NC;i++)if(E.b[i]){any=true;for(const c of NEAR[i])if(!E.b[c])s.add(c);}return any?[...s]:[CENTER];}
+function potential(p){let v=0;const b=E.b;for(let i=0;i<NC;i++){if(b[i]!==p)continue;for(let ax=0;ax<3;ax++){const back=NB[i][ax+3];if(back>=0&&b[back]===p)continue;let L=0,c=i;while(c>=0&&b[c]===p){L++;c=NB[c][ax];}if(L>=5)continue;const opens=(c>=0&&!b[c])+(back>=0&&!b[back]);if(opens)v+=(L>=2?L-1:.2)*opens;}}return v;}
+function bestGain(p){let best=0;for(const c of empties()){const g=gain(c,p);if(g>best)best=g;}return best;}
+function choose(p){
+  const nx=nextP(p);
+  let c=empties().map(i=>{const g=gain(i,p);let deny=0;for(let q=1;q<=3;q++)if(q!==p)deny=Math.max(deny,gain(i,q));return{i,g,s:g*3+deny*2+Math.random()*.5};});
+  c.sort((a,b)=>b.s-a.s);c=c.slice(0,12);
+  let best=c[0].i,bv=-Infinity;
+  for(const m of c){
+    if(E.score[p]+m.g>=opts.target)return m.i;
+    const rec=place(m.i,p);let v=m.g*10+potential(p);
+    for(let q=1;q<=3;q++)if(q!==p)v-=.5*potential(q);
+    const ng=bestGain(nx);v-=6*ng;if(E.score[nx]+ng>=opts.target)v-=1e5;
+    unplace(m.i,rec);v+=Math.random()*2;if(v>bv){bv=v;best=m.i;}}
+  return best;}
+
+// ---------- board ----------
+const svg=document.getElementById('board'),gC=document.getElementById('cells'),gS=document.getElementById('stones'),gF=document.getElementById('fx');
+const NS='http://www.w3.org/2000/svg';
+const px=i=>{const[q,r]=CELLS[i];return[R*SQ3*(q+r/2),R*1.5*r];};
+const hw=R*SQ3*(N+.5)+4,hh=R*(1.5*N+1)+4;
+svg.setAttribute('viewBox',`${-hw} ${-hh} ${2*hw} ${2*hh}`);
+const el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
+const hex=(x,y)=>Array.from({length:6},(_,k)=>{const a=Math.PI/180*(60*k-30);return(x+R*Math.cos(a)).toFixed(1)+','+(y+R*Math.sin(a)).toFixed(1);}).join(' ');
+CELLS.forEach((_,i)=>{const[x,y]=px(i);const g=el('g',{class:'cell'});g.appendChild(el('polygon',{points:hex(x,y)}));g.addEventListener('click',()=>humanPlay(i));gC.appendChild(g);});
+
+// ---------- game ----------
+const seats={1:'human',2:'ai',3:'ai'};
+let S,hist,gameId=0,busy=false,sim=false;
+function newGame(){gameId++;busy=false;setup();S={turn:1,last:-1,winner:0,runs:[],log:[]};hist=[];render();maybeAI();}
+function apply(i){
+  const p=S.turn;hist.push({b:E.b.slice(),score:E.score.slice(),turn:p,last:S.last,log:S.log.slice()});
+  const ls=lines(i,p),rec=place(i,p),pairs=rec.length/4;
+  const pts=ls.reduce((s,l)=>s+l.pts,0)+opts.capPts*pairs;
+  E.score[p]+=pts;S.last=i;S.runs=ls.map(l=>l.cells);
+  if(pts){const parts=ls.map(l=>`${l.len} in a row +${l.pts}`);if(pairs)parts.push(`${pairs>1?pairs+' captures':'capture'} +${opts.capPts*pairs}`);S.log.unshift(`${NAMES[p]}: ${parts.join(', ')}`);S.log=S.log.slice(0,4);}
+  if(E.score[p]>=opts.target)S.winner=p;
+  else if(E.b.every(v=>v)){const top=Math.max(...E.score.slice(1));const w=[1,2,3].filter(q=>E.score[q]===top);S.winner=w.length===1?w[0]:4;}
+  if(!S.winner)S.turn=nextP(p);
+  const caps=[];for(let k=0;k<rec.length;k+=2)caps.push([rec[k],rec[k+1]]);
+  render(caps,pts?{i,pts}:null);maybeAI();}
+function humanPlay(i){if(sim||busy||S.winner||seats[S.turn]!=='human'||E.b[i])return;apply(i);}
+function maybeAI(){if(sim||S.winner||seats[S.turn]!=='ai')return;busy=true;render();const id=gameId;
+  setTimeout(()=>{if(id!==gameId||sim)return;const c=choose(S.turn);busy=false;apply(c);},450);}
+function undo(){if(!hist.length||sim)return;gameId++;busy=false;
+  const back=()=>{const h=hist.pop();E.b.set(h.b);E.score=h.score;Object.assign(S,{turn:h.turn,last:h.last,winner:0,runs:[],log:h.log});};
+  back();while(hist.length&&seats[S.turn]==='ai'&&Object.values(seats).includes('human'))back();
+  render();maybeAI();}
+
+function render(caps=[],plus=null){
+  gS.textContent='';gF.textContent='';
+  for(const cells of S.runs){const a=px(cells[0]),b=px(cells[cells.length-1]);gF.appendChild(el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],class:'run'}));}
+  for(let i=0;i<NC;i++){const v=E.b[i];if(!v)continue;const[x,y]=px(i);gS.appendChild(el('circle',{cx:x,cy:y,r:R*.72,class:`stone s${v}`}));}
+  if(S.last>=0&&E.b[S.last]){const[x,y]=px(S.last);gS.appendChild(el('circle',{cx:x,cy:y,r:R*.28,class:'last'}));}
+  for(const[i,v]of caps){const[x,y]=px(i);gF.appendChild(el('circle',{cx:x,cy:y,r:R*.72,class:`stone poof s${v}`}));}
+  if(plus){const[x,y]=px(plus.i);const t=el('text',{x:x,y:y-R*.9,'text-anchor':'middle',class:'plus'});t.textContent='+'+plus.pts;gF.appendChild(t);}
+  const T=opts.target;
+  document.getElementById('seats').innerHTML=[1,2,3].map(p=>`<div class="seat${!S.winner&&S.turn===p?' on':''}"><span class="dot d${p}"></span><span><b>${NAMES[p]}</b><span class="track" style="grid-template-columns:repeat(${T},minmax(0,1fr))">${Array.from({length:T},(_,k)=>`<span class="peg" style="${k<E.score[p]?'background:var(--'+['','wE','r','k'][p]+')':''}"></span>`).join('')}</span></span><span class="row" style="flex-wrap:nowrap"><span class="score">${E.score[p]}</span><select id="seat${p}" aria-label="${NAMES[p]} player"><option value="human"${seats[p]==='human'?' selected':''}>Person</option><option value="ai"${seats[p]==='ai'?' selected':''}>Computer</option></select></span></div>`).join('');
+  [1,2,3].forEach(p=>{document.getElementById('seat'+p).onchange=e=>{seats[p]=e.target.value;if(seats[p]==='human'&&S.turn===p){gameId++;busy=false;}render();maybeAI();};});
+  const st=document.getElementById('status');
+  if(S.winner===4)st.textContent='The board is full and the top score is tied: a draw.';
+  else if(S.winner)st.textContent=`${NAMES[S.winner]} wins with ${E.score[S.winner]} points.`;
+  else st.textContent=`${NAMES[S.turn]} to move${busy?' (computer is thinking)':''}.`;
+  document.getElementById('log').innerHTML=S.log.map(t=>`<li>${t}</li>`).join('');
+  document.getElementById('undo').disabled=!hist.length||sim;}
+
+// ---------- options + simulator ----------
+document.getElementById('new').onclick=newGame;
+document.getElementById('undo').onclick=undo;
+
+newGame();
+}
+</script>
+</body>
+</html>
