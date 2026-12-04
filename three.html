@@ -72,7 +72,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 <body>
 <div class="band">
   <div class="top"><h1>Hex5 Points</h1><a href="index.html">Classic 2-player Hex5</a></div>
-  <p class="sub">Three players race to 15 points. Making a four scores 1, making a five scores 6, and every capture scores 3, so hunting your opponents&#39; pairs matters as much as building lines.</p>
+  <p class="sub">Three players race to 15 points. Making a four scores 1, a five 6, a six 8 and a seven or longer 10, and every capture scores 3, so hunting your opponents&#39; pairs matters as much as building lines.</p>
 
   <div class="main">
     <div>
@@ -94,7 +94,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
           <tr><td>Make 3 in a row</td><td class="num" id="v3">nothing</td></tr>
           <tr><td>Make 4 in a row</td><td class="num" id="v4">1 point</td></tr>
           <tr><td>Make 5 in a row</td><td class="num" id="v5">6 points</td></tr>
-          <tr><td>Longer than 5</td><td class="num">nothing</td></tr>
+          <tr><td>Make 6 in a row</td><td class="num" id="v6">8 points</td></tr>
+          <tr><td>Make 7 or more in a row</td><td class="num" id="v7">10 points</td></tr>
           <tr><td>Capture a pair</td><td class="num" id="capRow">3 points</td></tr>
         </table>
         <p class="note">One stone can score along all three directions. Captures take exactly two flanked stones of one opponent. Points, once scored, are kept.</p>
@@ -121,21 +122,22 @@ const RING=DIRS.map(([q,r],d)=>[idx(q,r),d%3+1]);
 const nextP=p=>p%3+1;
 
 // ---------- engine ----------
-const SCORING={B:{val:[0,0,0,0,1,6],cap:3,head:'0,0,1'},A:{val:[0,0,0,1,2,6],cap:2,head:'0,1,1'},O:{val:[0,0,0,1,2,4],cap:3,head:'0,1,1'}};
+const SCORING={B:{val:[0,0,0,0,1,6,8,10],cap:3,head:'0,0,1'},A:{val:[0,0,0,1,2,6,0,0],cap:2,head:'0,1,1'},O:{val:[0,0,0,1,2,4,0,0],cap:3,head:'0,1,1'}};
+const pv=L=>VAL[Math.min(L,7)];   // 7 or longer all score the 7 value
 let opts={target:15,start:'ring',head:[0,0,1],capPts:3};
 let VAL=SCORING.B.val;   // points for making a run of this length
 const E={b:new Int8Array(NC),score:[0,0,0,0]};
 function runCells(i,p,d){const o=[];let c=NB[i][d];while(c>=0&&E.b[c]===p){o.push(c);c=NB[c][d];}return o;}
 function capturesAt(i,p){const b=E.b,o=[];for(let d=0;d<6;d++){const a=NB[i][d];if(a<0)continue;const va=b[a];if(!va||va===p)continue;const c=NB[a][d];if(c<0||b[c]!==va)continue;const e=NB[c][d];if(e<0||b[e]!==p)continue;o.push(a,c);}return o;}
-function lines(i,p){const out=[];for(let ax=0;ax<3;ax++){const a=runCells(i,p,ax),b=runCells(i,p,ax+3),L=a.length+b.length+1;if(L>=3&&L<=5)out.push({len:L,pts:VAL[L],cells:[...b.reverse(),i,...a]});}return out;}
-function gain(i,p){let g=0;for(let ax=0;ax<3;ax++){const L=runCells(i,p,ax).length+runCells(i,p,ax+3).length+1;if(L>=3&&L<=5)g+=VAL[L];}return g+opts.capPts*capturesAt(i,p).length/2;}
+function lines(i,p){const out=[];for(let ax=0;ax<3;ax++){const a=runCells(i,p,ax),b=runCells(i,p,ax+3),L=a.length+b.length+1;if(L>=3&&pv(L))out.push({len:L,pts:pv(L),cells:[...b.reverse(),i,...a]});}return out;}
+function gain(i,p){let g=0;for(let ax=0;ax<3;ax++){const L=runCells(i,p,ax).length+runCells(i,p,ax+3).length+1;if(L>=3)g+=pv(L);}return g+opts.capPts*capturesAt(i,p).length/2;}
 function place(i,p){const cap=capturesAt(i,p),rec=[];E.b[i]=p;for(const c of cap){rec.push(c,E.b[c]);E.b[c]=0;}return rec;}
 function unplace(i,rec){E.b[i]=0;for(let k=0;k<rec.length;k+=2)E.b[rec[k]]=rec[k+1];}
 function setup(){E.b.fill(0);E.score=[0,...opts.head];if(opts.start==='ring')for(const[c,p]of RING)E.b[c]=p;}
 
 // ---------- computer player ----------
 function empties(){let any=false;const s=new Set();for(let i=0;i<NC;i++)if(E.b[i]){any=true;for(const c of NEAR[i])if(!E.b[c])s.add(c);}return any?[...s]:[CENTER];}
-function potential(p){let v=0;const b=E.b;for(let i=0;i<NC;i++){if(b[i]!==p)continue;for(let ax=0;ax<3;ax++){const back=NB[i][ax+3];if(back>=0&&b[back]===p)continue;let L=0,c=i;while(c>=0&&b[c]===p){L++;c=NB[c][ax];}if(L>=5)continue;const opens=(c>=0&&!b[c])+(back>=0&&!b[back]);if(opens)v+=(L>=2?L-1:.2)*opens;}}return v;}
+function potential(p){let v=0;const b=E.b;for(let i=0;i<NC;i++){if(b[i]!==p)continue;for(let ax=0;ax<3;ax++){const back=NB[i][ax+3];if(back>=0&&b[back]===p)continue;let L=0,c=i;while(c>=0&&b[c]===p){L++;c=NB[c][ax];}if(L>=5&&!pv(L+1))continue;const opens=(c>=0&&!b[c])+(back>=0&&!b[back]);if(opens)v+=(L>=2?L-1:.2)*opens;}}return v;}
 function bestGain(p){let best=0;for(const c of empties()){const g=gain(c,p);if(g>best)best=g;}return best;}
 function choose(p){
   const nx=nextP(p);
