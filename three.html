@@ -143,12 +143,15 @@ function choose(p){
   const nx=nextP(p);
   let c=empties().map(i=>{const g=gain(i,p);let deny=0;for(let q=1;q<=3;q++)if(q!==p)deny=Math.max(deny,gain(i,q));return{i,g,s:g*3+deny*2+Math.random()*.5};});
   c.sort((a,b)=>b.s-a.s);c=c.slice(0,12);
+  // look two turns ahead: if the player after next could reach the target, make sure the block is a candidate
+  const n2=nextP(nx);{let bi=-1,bg=0;for(const e of empties()){const g=gain(e,n2);if(g>bg){bg=g;bi=e;}}if(bi>=0&&E.score[n2]+bg>=opts.target&&!c.some(m=>m.i===bi))c.push({i:bi,g:gain(bi,p)});}
   let best=c[0].i,bv=-Infinity;
   for(const m of c){
     if(E.score[p]+m.g>=opts.target)return m.i;
     const rec=place(m.i,p);let v=m.g*10+potential(p);
     for(let q=1;q<=3;q++)if(q!==p)v-=.5*potential(q);
     const ng=bestGain(nx);v-=6*ng;if(E.score[nx]+ng>=opts.target)v-=1e5;
+    if(E.score[n2]+bestGain(n2)>=opts.target)v-=5e4;   // don't leave the player after next a winning move either
     unplace(m.i,rec);v+=Math.random()*2;if(v>bv){bv=v;best=m.i;}}
   return best;}
 
